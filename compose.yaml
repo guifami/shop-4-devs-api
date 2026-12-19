@@ -1,0 +1,37 @@
+name: shop-4-devs
+
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Shop: Server=database;Database=Shop4Devs;User ID=sa;Password=${DATABASE_PASSWORD:-Local-shop-1};TrustServerCertificate=True
+    ports:
+      - "127.0.0.1:${PORT:-8080}:8080"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+  database:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    # There is no SQL Server for ARM. On a Mac with Apple chip, Docker translates this one.
+    platform: linux/amd64
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${DATABASE_PASSWORD:-Local-shop-1}
+    ports:
+      - "127.0.0.1:${DATABASE_PORT:-1450}:1433"
+    volumes:
+      - database:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  database:
